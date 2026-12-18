@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Penalty Shootout Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap');
+    body {
+      font-family: 'Hind Siliguri', sans-serif;
+      background: linear-gradient(135deg, #064e3b 0%, #022c22 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+    }
+    .goal-post {
+      background: radial-gradient(circle at center, rgba(255,255,255,0.08) 1px, transparent 1px);
+      background-size: 18px 18px;
+      border-top: 10px solid #f1f5f9;
+      border-left: 10px solid #f1f5f9;
+      border-right: 10px solid #f1f5f9;
+      box-shadow: inset 0 10px 25px rgba(0,0,0,0.45);
+    }
+    .zone-btn {
+      transition: all 0.2s ease;
+    }
+    .zone-btn:hover:not(:disabled) {
+      background: rgba(250, 204, 21, 0.25);
+      border-color: #facc15;
+      transform: scale(1.03);
+    }
+    .pulse-dot {
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.2); }
+    }
+  </style>
+</head>
+<body class="p-4 md:p-6">
+  <div class="max-w-6xl mx-auto">
+    <!-- Header -->
+    <div class="text-center mb-6">
+      <h1 class="text-3xl md:text-4xl font-bold text-yellow-400 tracking-wide">⚽ পেনাল্টি শুটআউট গেম</h1>
+      <p class="text-emerald-200 text-sm md:text-base mt-1">নাম লিখে খেলা শুরু করুন — ৫টি পেনাল্টি কিক এবং ৫টি সেভ করার সুযোগ!</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Game Area -->
+      <div class="lg:col-span-2 bg-emerald-950/70 backdrop-blur border border-emerald-700/60 rounded-2xl p-5 shadow-2xl">
+        
+        <!-- Registration Screen -->
+        <div id="register-screen" class="py-10 text-center space-y-5">
+          <div class="text-6xl">🧤</div>
+          <h2 class="text-2xl font-bold text-white">খেলোয়াড়ের নাম লিখুন</h2>
+          <div class="max-w-sm mx-auto space-y-4">
+            <input id="player-name" type="text" maxlength="20" placeholder="আপনার নাম লিখুন..."
+              class="w-full px-4 py-3 rounded-xl bg-emerald-900/80 border border-emerald-500 text-white placeholder-emerald-300 focus:outline-none focus:ring-2 focus:ring-yellow-400 text-center text-lg" />
+            
+            <div class="grid grid-cols-2 gap-3">
+              <button id="role-striker-btn" onclick="selectRole('striker')"
+                class="py-3 px-4 rounded-xl border-2 border-yellow-400 bg-yellow-400/20 text-yellow-300 font-semibold transition">
+                ⚽ পেনাল্টি কিক
+              </button>
+              <button id="role-keeper-btn" onclick="selectRole('keeper')"
+                class="py-3 px-4 rounded-xl border-2 border-emerald-600 bg-emerald-900/60 text-emerald-200 font-semibold transition">
+                🧤 গোল সেভ
+              </button>
+            </div>
+
+            <button onclick="startGame()"
+              class="w-full py-3 bg-yellow-400 hover:bg-yellow-300 text-emerald-950 font-bold rounded-xl text-lg shadow-lg transition active:scale-95">
+              খেলা শুরু করুন
+            </button>
+          </div>
+          <p id="name-error" class="text-red-400 text-sm hidden">দয়া করে আগে আপনার নাম লিখুন!</p>
+        </div>
+
+        <!-- Playing Screen -->
+        <div id="game-screen" class="hidden space-y-5">
+          <!-- Status Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-emerald-900/80 p-3 rounded-xl border border-emerald-700">
+            <div>
+              <span class="text-xs text-emerald-300 block">খেলোয়াড়</span>
+              <span id="display-name" class="font-bold text-yellow-300 text-lg">-</span>
+            </div>
+            <div>
+              <span class="text-xs text-emerald-300 block">রোল</span>
+              <span id="display-role" class="font-semibold text-white">-</span>
+            </div>
+            <div class="text-center">
+              <span class="text-xs text-emerald-300 block">রাউন্ড</span>
+              <span id="display-round" class="font-bold text-white text-lg">1 / 5</span>
+            </div>
+            <div class="text-right">
+              <span id="score-label" class="text-xs text-emerald-300 block">গোল</span>
+              <span id="display-score" class="font-bold text-yellow-400 text-xl">0</span>
+            </div>
+          </div>
+
+          <!-- Round History Dots -->
+          <div id="round-dots" class="flex justify-center gap-3"></div>
+
+          <!-- Instruction -->
+          <p id="action-text" class="text-center text-lg font-semibold text-yellow-200">
+            কোন কোনায় শট/ডাইভ করবেন সিলেক্ট করুন!
+          </p>
+
+          <!-- Goal Post Target Grid -->
+          <div class="relative goal-post rounded-t-xl p-4 h-64 md:h-72 flex flex-col justify-between">
+            <div class="grid grid-cols-3 gap-3 h-full">
+              <button onclick="takeTurn(0)" class="zone-btn rounded-xl border-2 border-dashed border-white/40 flex items-center justify-center text-sm md:text-base font-bold text-white/90">উপরে বামে</button>
+              <button onclick="takeTurn(1)" class="zone-btn rounded-xl border-2 border-dashed border-white/40 flex items-center justify-center text-sm md:text-base font-bold text-white/90">উপরে মাঝে</button>
+              <button onclick="takeTurn(2)" class="zone-btn rounded-xl border-2 border-dashed border-white/40 flex items-center justify-center text-sm md:text-base font-bold text-white/90">উপরে ডানে</button>
+              <button onclick="takeTurn(3)" class="zone-btn rounded-xl border-2 border-dashed border-white/40 flex items-center justify-center text-sm md:text-base font-bold text-white/90">নিচে বামে</button>
+              <button onclick="takeTurn(4)" class="zone-btn rounded-xl border-2 border-dashed border-white/40 flex items-center justify-center text-sm md:text-base font-bold text-white/90">নিচে মাঝে</button>
+              <button onclick="takeTurn(5)" class="zone-btn rounded-xl border-2 border-dashed border-white/40 flex items-center justify-center text-sm md:text-base font-bold text-white/90">নিচে ডানে</button>
+            </div>
+          </div>
+
+          <!-- Result Feedback -->
+          <div id="feedback-box" class="text-center py-3 rounded-xl bg-emerald-900/60 border border-emerald-700 min-h-[54px] flex items-center justify-center font-bold text-lg text-white">
+            প্রস্তুত...
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex justify-center gap-3">
+            <button id="switch-role-btn" onclick="switchRoleMidGame()" class="hidden px-5 py-2.5 bg-sky-500 hover:bg-sky-400 text-white font-semibold rounded-xl transition">
+              অন্য রোল খেলুন
+            </button>
+            <button id="play-again-btn" onclick="resetToHome()" class="hidden px-5 py-2.5 bg-yellow-400 hover:bg-yellow-300 text-emerald-950 font-bold rounded-xl transition">
+              নতুন খেলোয়াড়
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Leaderboard -->
+      <div class="bg-emerald-950/70 backdrop-blur border border-emerald-700/60 rounded-2xl p-5 shadow-2xl flex flex-col">
+        <div class="flex items-center justify-between mb-4 border-b border-emerald-800 pb-3">
+          <h2 class="text-xl font-bold text-yellow-400">🏆 লাইভ লিডারবোর্ড</h2>
+          <span class="flex items-center gap-1.5 text-xs text-emerald-300 bg-emerald-900/80 px-2.5 py-1 rounded-full">
+            <span class="w-2 h-2 rounded-full bg-green-400 pulse-dot"></span>
+            লাইভ সিঙ্ক
+          </span>
+        </div>
+
+        <div class="overflow-y-auto max-h-[420px] flex-1">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="text-emerald-300 text-xs uppercase border-b border-emerald-800">
+                <th class="py-2 pr-2">#</th>
+                <th class="py-2 pr-2">নাম</th>
+                <th class="py-2 text-center">⚽ গোল</th>
+                <th class="py-2 text-center">🧤 সেভ</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboard-body" class="divide-y divide-emerald-800/60 text-sm">
+              <tr>
+                <td colspan="4" class="py-6 text-center text-emerald-300">লোড হচ্ছে...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-emerald-800 text-xs text-emerald-300 flex justify-between items-center">
+          <span id="sync-status">কানেক্ট হচ্ছে...</span>
+          <span id="total-players">মোট: 0 জন</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase SDK (Real-time Leaderboard) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, collection, doc, setDoc, getDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBMvGitL4EdDjOEinxZh_Rdvgs2zlpVqjA",
+      authDomain: "penalty-kick-2f9cf.firebaseapp.com",
+      databaseURL: "https://penalty-kick-2f9cf-default-rtdb.firebaseio.com",
+      projectId: "penalty-kick-2f9cf",
+      storageBucket: "penalty-kick-2f9cf.firebasestorage.app",
+      messagingSenderId: "668066784874",
+      appId: "1:668066784874:web:052dd2290aa07af3248c13",
+      measurementId: "G-6B97HGYYG7"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const scoresCol = collection(db, "leaderboard");
+
+    // Live listener for Leaderboard
+    onSnapshot(scoresCol, (snapshot) => {
+      const players = [];
+      snapshot.forEach((d) => players.push(d.data()));
+
+      // Sort by Saves descending, then Goals descending
+      players.sort((a, b) => (b.saves - a.saves) || (b.goals - a.goals));
+
+      const tbody = document.getElementById("leaderboard-body");
+      document.getElementById("total-players").textContent = `মোট: ${players.length} জন`;
+      document.getElementById("sync-status").textContent = "লাইভ সিঙ্ক চালু আছে";
+
+      if (players.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-emerald-300">এখনো কেউ খেলেনি!</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = players.map((p, i) => `
+        <tr class="${i === 0 ? 'bg-yellow-400/10 font-bold' : ''}">
+          <td class="py-2.5 pr-2 text-yellow-400">${i + 1}</td>
+          <td class="py-2.5 pr-2 truncate max-w-[120px]">${escapeHtml(p.name)}</td>
+          <td class="py-2.5 text-center text-emerald-200">${p.goals || 0}</td>
+          <td class="py-2.5 text-center text-yellow-300 font-bold">${p.saves || 0}</td>
+        </tr>
+      `).join("");
+    }, (error) => {
+      console.error("Leaderboard error:", error);
+      document.getElementById("sync-status").textContent = "সিঙ্ক ত্রুটি (Firestore চালু আছে তো?)";
+    });
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // Save score to Firestore
+    window.saveScoreToFirebase = async function(playerName, goalsAdded, savesAdded) {
+      try {
+        const docId = playerName.trim().toLowerCase().replace(/[^a-z0-9\u0980-\u09FF]/g, "_");
+        const ref = doc(db, "leaderboard", docId);
+        const snap = await getDoc(ref);
+
+        if (snap.exists()) {
+          const data = snap.data();
+          await setDoc(ref, {
+            name: playerName.trim(),
+            goals: (data.goals || 0) + goalsAdded,
+            saves: (data.saves || 0) + savesAdded,
+            updatedAt: Date.now()
+          });
+        } else {
+          await setDoc(ref, {
+            name: playerName.trim(),
+            goals: goalsAdded,
+            saves: savesAdded,
+            updatedAt: Date.now()
+          });
+        }
+      } catch (err) {
+        console.error("Save error:", err);
+      }
+    };
+  </script>
+
+  <!-- Game Logic -->
+  <script>
+    let currentPlayer = "";
+    let currentRole = "striker"; // 'striker' or 'keeper'
+    let round = 1;
+    let maxRounds = 5;
+    let roundScore = 0;
+    let roundResults = [];
+    let isBusy = false;
+
+    const zoneNames = ["উপরে বামে", "উপরে মাঝে", "উপরে ডানে", "নিচে বামে", "নিচে মাঝে", "নিচে ডানে"];
+
+    function selectRole(role) {
+      currentRole = role;
+      const sBtn = document.getElementById("role-striker-btn");
+      const kBtn = document.getElementById("role-keeper-btn");
+      if (role === "striker") {
+        sBtn.className = "py-3 px-4 rounded-xl border-2 border-yellow-400 bg-yellow-400/20 text-yellow-300 font-semibold transition";
+        kBtn.className = "py-3 px-4 rounded-xl border-2 border-emerald-600 bg-emerald-900/60 text-emerald-200 font-semibold transition";
+      } else {
+        kBtn.className = "py-3 px-4 rounded-xl border-2 border-yellow-400 bg-yellow-400/20 text-yellow-300 font-semibold transition";
+        sBtn.className = "py-3 px-4 rounded-xl border-2 border-emerald-600 bg-emerald-900/60 text-emerald-200 font-semibold transition";
+      }
+    }
+
+    function startGame() {
+      const nameInput = document.getElementById("player-name").value.trim();
+      const err = document.getElementById("name-error");
+      if (!nameInput) {
+        err.classList.remove("hidden");
+        return;
+      }
+      err.classList.add("hidden");
+      currentPlayer = nameInput;
+      beginRoundSet();
+    }
+
+    function beginRoundSet() {
+      round = 1;
+      roundScore = 0;
+      roundResults = [];
+      isBusy = false;
+
+      document.getElementById("register-screen").classList.add("hidden");
+      document.getElementById("game-screen").classList.remove("hidden");
+      document.getElementById("switch-role-btn").classList.add("hidden");
+      document.getElementById("play-again-btn").classList.add("hidden");
+
+      document.getElementById("display-name").textContent = currentPlayer;
+      document.getElementById("display-role").textContent = currentRole === "striker" ? "⚽ পেনাল্টি কিক" : "🧤 গোল সেভ";
+      document.getElementById("score-label").textContent = currentRole === "striker" ? "গোল" : "সেভ";
+      document.getElementById("display-round").textContent = `1 / ${maxRounds}`;
+      document.getElementById("display-score").textContent = "0";
+      document.getElementById("action-text").textContent = currentRole === "striker"
+        ? "গোল করার জন্য যেকোনো একটি কোনা সিলেক্ট করুন!"
+        : "গোল সেভ করার জন্য কোন দিকে ডাইভ দেবেন সিলেক্ট করুন!";
+      document.getElementById("feedback-box").textContent = "প্রস্তুত...";
+      document.querySelectorAll(".zone-btn").forEach(b => b.disabled = false);
+      renderDots();
+    }
+
+    function renderDots() {
+      const container = document.getElementById("round-dots");
+      let html = "";
+      for (let i = 0; i < maxRounds; i++) {
+        let cls = "bg-emerald-800 border-emerald-600";
+        if (roundResults[i] === "win") cls = "bg-green-500 border-green-300";
+        if (roundResults[i] === "lose") cls = "bg-red-500 border-red-300";
+        html += `<div class="w-8 h-8 rounded-full border-2 ${cls} flex items-center justify-center text-xs font-bold">${i + 1}</div>`;
+      }
+      container.innerHTML = html;
+    }
+
+    async function takeTurn(chosenZone) {
+      if (isBusy || round > maxRounds) return;
+      isBusy = true;
+
+      const aiZone = Math.floor(Math.random() * 6);
+      const feedback = document.getElementById("feedback-box");
+
+      let success = false;
+      if (currentRole === "striker") {
+        // Striker scores if keeper dives somewhere else
+        if (chosenZone !== aiZone) {
+          success = true;
+          roundScore++;
+          feedback.innerHTML = `🎉 গোল!! কিপার <span class="text-yellow-300 mx-1">${zoneNames[aiZone]}</span> দিকে ডাইভ দিয়েছিল।`;
+        } else {
+          feedback.innerHTML = `❌ সেভ! কিপার <span class="text-yellow-300 mx-1">${zoneNames[aiZone]}</span> ধরে ফেলেছে।`;
+        }
+      } else {
+        // Keeper saves if diving to the exact zone the striker kicked
+        if (chosenZone === aiZone) {
+          success = true;
+          roundScore++;
+          feedback.innerHTML = `🧤 দারুণ সেভ! শট ছিল <span class="text-yellow-300 mx-1">${zoneNames[aiZone]}</span> দিকে।`;
+        } else {
+          feedback.innerHTML = `😢 গোল হয়ে গেছে! শট গিয়েছিল <span class="text-yellow-300 mx-1">${zoneNames[aiZone]}</span> দিকে।`;
+        }
+      }
+
+      roundResults.push(success ? "win" : "lose");
+      document.getElementById("display-score").textContent = roundScore;
+      renderDots();
+
+      if (round === maxRounds) {
+        document.querySelectorAll(".zone-btn").forEach(b => b.disabled = true);
+        const goalsAdded = currentRole === "striker" ? roundScore : 0;
+        const savesAdded = currentRole === "keeper" ? roundScore : 0;
+        await window.saveScoreToFirebase(currentPlayer, goalsAdded, savesAdded);
+
+        document.getElementById("action-text").textContent = currentRole === "striker"
+          ? `খেলা শেষ! আপনি ৫টিতে ${roundScore}টি গোল করেছেন।`
+          : `খেলা শেষ! আপনি ৫টিতে ${roundScore}টি সেভ করেছেন।`;
+        document.getElementById("switch-role-btn").classList.remove("hidden");
+        document.getElementById("switch-role-btn").textContent = currentRole === "striker" ? "🧤 এবার গোল সেভ করুন" : "⚽ এবার পেনাল্টি কিক করুন";
+        document.getElementById("play-again-btn").classList.remove("hidden");
+      } else {
+        round++;
+        document.getElementById("display-round").textContent = `${round} / ${maxRounds}`;
+        isBusy = false;
+      }
+    }
+
+    function switchRoleMidGame() {
+      currentRole = currentRole === "striker" ? "keeper" : "striker";
+      beginRoundSet();
+    }
+
+    function resetToHome() {
+      document.getElementById("player-name").value = "";
+      document.getElementById("game-screen").classList.add("hidden");
+      document.getElementById("register-screen").classList.remove("hidden");
+    }
+  </script>
+</body>
+</html>
